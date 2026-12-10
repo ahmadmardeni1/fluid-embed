@@ -324,8 +324,8 @@ function viewCreate() {
     ? ""
     : ready
       ? S.account
-        ? [`<button class="btn blue big" data-act="create">${ICON.bolt}Create vault</button>`, "One transaction. You stay the owner."]
-        : [`<button class="btn blue big" data-act="connect">${ICON.bolt}Connect wallet</button>`, "One transaction. No account to set up."]
+        ? [`<button class="btn blue big" data-act="create">${ICON.bolt}Create vault</button>`, ""]
+        : [`<button class="btn blue big" data-act="connect">${ICON.bolt}Connect wallet</button>`, ""]
       : asset.offered && !chain.live
         ? [`<a class="btn blue big" href="#/setup">Finish setup</a>`, `Contracts are not deployed on ${esc(chain.name)} yet.`]
         : [`<button class="btn big" disabled>Coming soon</button>`, `${sym} on ${esc(chain.name)} is not open yet.`];
