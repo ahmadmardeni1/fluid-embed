@@ -724,20 +724,20 @@ function tabIntegrate(v) {
   document.getElementById("tab").innerHTML = `<div class="grid-eq">
     <section class="panel"><div class="body">
       <h3>Lend 100 ${esc(v.asset.symbol)} for a user</h3>
-      <p class="muted" style="margin:4px 0 14px">No API key. Name your vault in the request and the API checks it on-chain.</p>
+      <p class="muted" style="margin:4px 0 14px">Pass your vault address in the request. No API key needed.</p>
       <pre id="snippet">${esc(snippet(v))}</pre>
       <a class="btn" href="${BASE}docs" target="_blank" rel="noopener" style="margin-top:16px">API reference${ICON.out}</a>
     </div></section>
     <section class="panel"><div class="body">
-      <h3>Check before your user signs</h3>
-      <p class="muted" style="margin:4px 0 16px">The response holds unsigned transactions. Verify them on your side so a tampered response can never reach a wallet.</p>
+      <h3>Verifying a response</h3>
+      <p class="muted" style="margin:4px 0 16px">Each response returns unsigned transactions for your user's wallet, with a signature. Recommended checks before signing:</p>
       <dl class="kv steps">
-        <div><dt>1. The response is signed by</dt><dd>${short(S.config.signer)}${copyBtn(S.config.signer)}</dd></div>
-        <div><dt>2. Approvals go only to your vault</dt><dd>${short(v.vault)}${copyBtn(v.vault)}</dd></div>
-        <div><dt>3. The deposit credits your user's wallet</dt></div>
-        <div><dt>4. The amount is what you asked for</dt></div>
+        <div><dt>1. Response signer</dt><dd>${short(S.config.signer)}${copyBtn(S.config.signer)}</dd></div>
+        <div><dt>2. Approval spender is your vault</dt><dd>${short(v.vault)}${copyBtn(v.vault)}</dd></div>
+        <div><dt>3. Deposit receiver is your user</dt></div>
+        <div><dt>4. Amount matches your request</dt></div>
       </dl>
-      <p class="dim" style="margin-top:16px">The SDK does all four in one call: <code>verifyAction(action, { signer, user, allowedContracts: [vault] })</code>.</p>
+      <p class="dim" style="margin-top:16px">The SDK runs all four in one call: <code>verifyAction(action, { signer, user, allowedContracts: [vault] })</code>.</p>
     </div></section>
   </div>`;
 }
