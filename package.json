@@ -1,0 +1,39 @@
+{
+  "name": "fluid-embed",
+  "version": "0.2.0",
+  "description": "Lend and borrow on Fluid from any product: REST API, fee vaults, stats",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc",
+    "build:contracts": "node node_modules/@foundry-rs/forge/bin.mjs build && node scripts/export-artifacts.mjs",
+    "test:contracts": "node node_modules/@foundry-rs/forge/bin.mjs test --fork-url ${ETH_RPC_URL:-https://ethereum-rpc.publicnode.com}",
+    "fork": "tsx scripts/fork.ts",
+    "deploy:fork": "npm run -s build:contracts && tsx scripts/deploy-factory.ts",
+    "demo": "tsx examples/demo.ts",
+    "start:fork": "RPC_URL_1=http://127.0.0.1:8545 tsx src/server.ts",
+    "test:e2e": "tsx test/e2e.ts",
+    "test:sui": "tsx test/sui.ts",
+    "vault:create": "tsx scripts/create-vault.ts"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "^1.7.1",
+    "@foundry-rs/forge": "^1.7.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@hono/swagger-ui": "^0.6.3",
+    "@hono/zod-openapi": "^1.6.4",
+    "@mysten/sui": "^3.1.2",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@openzeppelin/contracts-upgradeable": "^5.6.1",
+    "hono": "^4.13.24",
+    "tsx": "^4.23.15",
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "type": "module"
+}

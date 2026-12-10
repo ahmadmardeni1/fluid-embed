@@ -1,0 +1,11 @@
+node_modules
+contracts/out
+contracts/cache
+cache
+deployments.local.json
+.env
+fee-vault-tx.json
+data
+*.tgz
+*.zip
+.DS_Store
