@@ -333,3 +333,7 @@ code { font: 400 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--te
   .strip .feecell { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
   .strip .feecell dd { gap: 28px; }
 }
+.earn-extra { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.earn-extra dt { font-size: 13px; color: var(--text-2); }
+.earn-extra dd { font-size: 16px; font-weight: 700; }
+.earn-extra dd span { font-size: 13px; font-weight: 400; color: var(--text-3); }

@@ -303,8 +303,9 @@ function feeCard(asset) {
   const net = Math.max(0, asset.rate * (1 - d.fee / 100) - d.mgmt);
   return `<dl class="earn">
     <div><dt>Your users earn</dt><dd>${pct(net)}<i>APR</i></dd></div>
-    <div><dt>You earn</dt><dd>${pct(Math.min(asset.rate, (asset.rate * d.fee) / 100 + d.mgmt))}<i>APR</i></dd>${d.exit ? `<small>plus ${pct(d.exit)} of withdrawals</small>` : ""}</div>
-  </dl>`;
+    <div><dt>You earn</dt><dd>${pct(Math.min(asset.rate, (asset.rate * d.fee) / 100 + d.mgmt))}<i>APR</i></dd></div>
+  </dl>
+  ${d.exit ? `<dl class="earn-extra"><dt>You also earn</dt><dd>${pct(d.exit)} <span>of withdrawals</span></dd></dl>` : ""}`;
 }
 
 /** What is selected on the create page. Anything can be picked; only live pairs can be created. */
