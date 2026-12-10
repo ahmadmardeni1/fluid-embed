@@ -301,11 +301,6 @@ code { font: 400 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--te
 .amount input { padding-right: 64px; height: 48px; font-size: 16px; }
 .amount .max { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); appearance: none; border: 0; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--surface-2); color: var(--blue-text); font-size: 13px; font-weight: 700; cursor: pointer; }
 .amount .max:hover { color: var(--text); }
-.exit { margin-top: 6px; }
-.exit-head { display: flex; align-items: baseline; justify-content: space-between; }
-.exit-head label { color: var(--text-2); }
-.exit-head output { font-size: 16px; font-weight: 700; }
-.exit input[type="range"] { margin: 8px 0 18px; }
 .earn small { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
 .caprow img { width: 28px; height: 28px; border-radius: 50%; align-self: center; }
 .caprow .btn { min-width: 132px; }
@@ -323,3 +318,18 @@ code { font: 400 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--te
 .section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 4px 12px; min-height: 32px; }
 .section-title h2 { font-size: 20px; }
 #snippet { white-space: pre; overflow-x: auto; overflow-wrap: normal; }
+.feetabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 16px; border: 1px solid var(--line); margin: 14px 0 22px; }
+.feetabs button { appearance: none; border: 0; background: none; border-radius: 12px; padding: 9px 4px 10px; display: grid; gap: 3px; justify-items: center; color: var(--text-2); cursor: pointer; transition: background 0.15s, color 0.15s; }
+.feetabs span { font-size: 12px; font-weight: 500; }
+.feetabs b { font-size: 15px; font-weight: 700; color: var(--text-2); }
+.feetabs button:hover { color: var(--text); }
+.feetabs button[aria-selected="true"] { background: var(--surface-2); box-shadow: var(--glass); color: var(--text); }
+.feetabs button[aria-selected="true"] b { color: var(--text); }
+.strip .feecell dd { gap: 14px; flex-wrap: nowrap; }
+.strip .feecell dd span { display: grid; gap: 2px; }
+.strip .feecell dd b { font-size: 16px; font-weight: 700; }
+.strip .feecell dd small { font-size: 11px; }
+@media (max-width: 900px) {
+  .strip .feecell { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  .strip .feecell dd { gap: 28px; }
+}

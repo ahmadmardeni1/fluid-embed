@@ -4,7 +4,7 @@
 const app = document.getElementById("app");
 // the console also runs under a path prefix (example.com/some/path/): every URL is built from where the page lives
 const BASE = new URL(".", location.href).pathname;
-const S = { config: null, account: null, provider: null, vaults: [], draft: { fee: 10, exit: 0, name: "", symbol: "", recipient: "" }, pick: {}, mode: "lend", me: null, apiKey: null, activity: {} };
+const S = { config: null, account: null, provider: null, vaults: [], draft: { fee: 10, mgmt: 0, exit: 0, active: "fee", name: "", symbol: "", recipient: "" }, pick: {}, mode: "lend", me: null, apiKey: null, activity: {} };
 
 /* ------------------------------ helpers ------------------------------ */
 
@@ -248,51 +248,62 @@ function liveChain() {
   return S.config.chains.find((c) => c.offered);
 }
 
-/** Big number and slider. Used when creating a vault and when changing its fee. */
-function feeControl(id, fee) {
-  return `<div class="fee">
-    <div class="fee-big"><output id="${id}-out" for="${id}">${pct(fee)}</output><span>of the yield</span></div>
-    <input id="${id}" type="range" min="0" max="50" step="0.5" value="${fee}" style="--p:${fee * 2}%" aria-label="Your fee, percent of yield">
+/** The three fees a vault can charge. Limits match the contract's hard caps. */
+const FEES = [
+  { key: "fee", label: "Performance", unit: "of the yield", max: 50, step: 0.5 },
+  { key: "mgmt", label: "Management", unit: "of assets per year", max: 5, step: 0.05 },
+  { key: "exit", label: "Withdrawal", unit: "of each withdrawal", max: 1, step: 0.05 },
+];
+const feesOf = (v) => ({ fee: v.performanceFeeBps / 100, mgmt: v.managementFeeBps / 100, exit: v.withdrawalFeeBps / 100 });
+
+/** Three tabs that each show their value, and one slider for the selected fee. `vals` is { fee, mgmt, exit } in percent. */
+function feesControl(id, vals, active = "fee") {
+  const f = FEES.find((x) => x.key === active);
+  return `<div class="fees" id="${id}" data-active="${active}">
+    <div class="feetabs" role="tablist">${FEES.map((x) => `<button type="button" role="tab" data-fee="${x.key}" aria-selected="${x.key === active}"><span>${x.label}</span><b>${pct(vals[x.key])}</b></button>`).join("")}</div>
+    <div class="fee-big"><output>${pct(vals[active])}</output><span>${f.unit}</span></div>
+    <input type="range" min="0" max="${f.max}" step="${f.step}" value="${vals[active]}" style="--p:${(vals[active] / f.max) * 100}%" aria-label="${f.label} fee">
   </div>`;
 }
 
-function bindFee(id, onChange) {
-  const input = document.getElementById(id);
-  if (!input) return;
+function bindFees(id, vals, onChange) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const input = box.querySelector("input"), out = box.querySelector("output"), unit = box.querySelector(".fee-big span");
+  const paint = () => {
+    const f = FEES.find((x) => x.key === box.dataset.active);
+    input.max = f.max;
+    input.step = f.step;
+    input.value = vals[f.key];
+    input.style.setProperty("--p", `${(vals[f.key] / f.max) * 100}%`);
+    input.setAttribute("aria-label", `${f.label} fee`);
+    out.textContent = pct(vals[f.key]);
+    unit.textContent = f.unit;
+    for (const b of box.querySelectorAll("[data-fee]")) {
+      b.setAttribute("aria-selected", String(b.dataset.fee === f.key));
+      b.querySelector("b").textContent = pct(vals[b.dataset.fee]);
+    }
+  };
+  for (const b of box.querySelectorAll("[data-fee]"))
+    b.addEventListener("click", () => {
+      box.dataset.active = b.dataset.fee;
+      paint();
+      onChange(vals, box.dataset.active);
+    });
   input.addEventListener("input", () => {
-    const v = Number(input.value);
-    input.style.setProperty("--p", `${v * 2}%`);
-    document.getElementById(`${id}-out`).textContent = pct(v);
-    onChange(v);
+    vals[box.dataset.active] = Number(input.value);
+    paint();
+    onChange(vals, box.dataset.active);
   });
 }
 
-/** Second, quieter slider: fee on withdrawals, 0 to 1%. */
-function exitControl(id, value) {
-  return `<div class="exit">
-    <div class="exit-head"><label for="${id}">Withdrawal fee</label><output id="${id}-out" for="${id}">${pct(value)}</output></div>
-    <input id="${id}" type="range" min="0" max="1" step="0.05" value="${value}" style="--p:${value * 100}%" aria-label="Withdrawal fee, percent of the amount withdrawn">
-  </div>`;
-}
-
-function bindExit(id, onChange) {
-  const input = document.getElementById(id);
-  if (!input) return;
-  input.addEventListener("input", () => {
-    const v = Number(input.value);
-    input.style.setProperty("--p", `${v * 100}%`);
-    document.getElementById(`${id}-out`).textContent = pct(v);
-    onChange(v);
-  });
-}
-
-/** Who earns what at this fee, as APR on the amount lent. */
+/** Who earns what with these fees, as APR on the amount lent. */
 function feeCard(asset) {
-  const fee = S.draft.fee;
-  const net = asset.rate * (1 - fee / 100);
+  const d = S.draft;
+  const net = Math.max(0, asset.rate * (1 - d.fee / 100) - d.mgmt);
   return `<dl class="earn">
     <div><dt>Your users earn</dt><dd>${pct(net)}<i>APR</i></dd></div>
-    <div><dt>You earn</dt><dd>${pct(asset.rate - net)}<i>APR</i></dd>${S.draft.exit ? `<small>plus ${pct(S.draft.exit)} of withdrawals</small>` : ""}</div>
+    <div><dt>You earn</dt><dd>${pct(Math.min(asset.rate, (asset.rate * d.fee) / 100 + d.mgmt))}<i>APR</i></dd>${d.exit ? `<small>plus ${pct(d.exit)} of withdrawals</small>` : ""}</div>
   </dl>`;
 }
 
@@ -361,9 +372,8 @@ function viewCreate() {
       ${
         asset
           ? `<aside class="panel"><div class="body">
-        <h3>Your fee</h3>
-        ${feeControl("fee", d.fee)}
-        ${exitControl("exit", d.exit)}
+        <h3>Your fees</h3>
+        ${feesControl("fees", d, d.active)}
         <div id="fee-split">${feeCard(asset)}</div>
         <div class="hr"></div>
         <div class="fields">
@@ -380,12 +390,8 @@ function viewCreate() {
   for (const b of app.querySelectorAll("[data-chain]")) b.addEventListener("click", () => ((S.pick = { chainId: Number(b.dataset.chain) }), viewCreate()));
   for (const b of app.querySelectorAll("[data-asset]")) b.addEventListener("click", () => ((S.pick = { chainId: chain.chainId, symbol: b.dataset.asset }), viewCreate()));
   if (!asset) return;
-  bindFee("fee", (v) => {
-    d.fee = v;
-    document.getElementById("fee-split").innerHTML = feeCard(asset);
-  });
-  bindExit("exit", (v) => {
-    d.exit = v;
+  bindFees("fees", d, (_, active) => {
+    d.active = active;
     document.getElementById("fee-split").innerHTML = feeCard(asset);
   });
   for (const id of ["name", "symbol", "recipient"]) document.getElementById(id).addEventListener("input", (e) => (d[id] = e.target.value));
@@ -401,10 +407,10 @@ async function createVault(button) {
     const feeRecipient = d.recipient.trim() || undefined;
     if (feeRecipient && !/^0x[0-9a-fA-F]{40}$/.test(feeRecipient)) throw new Error("The fee wallet is not a valid address.");
     say("Preparing");
-    const action = await api("/vaults", { chainId: chain.chainId, asset: asset.symbol, owner: S.account, feeRecipient, performanceFeeBps: Math.round(d.fee * 100), managementFeeBps: 0, withdrawalFeeBps: Math.round(d.exit * 100), name, symbol });
+    const action = await api("/vaults", { chainId: chain.chainId, asset: asset.symbol, owner: S.account, feeRecipient, performanceFeeBps: Math.round(d.fee * 100), managementFeeBps: Math.round(d.mgmt * 100), withdrawalFeeBps: Math.round(d.exit * 100), name, symbol });
     await run(action, say, { chainId: chain.chainId, factory: chain.factory });
     await loadVaults();
-    S.draft = { fee: 10, exit: 0, name: "", symbol: "", recipient: "" };
+    S.draft = { fee: 10, mgmt: 0, exit: 0, active: "fee", name: "", symbol: "", recipient: "" };
     S.pick = {};
     toast(`${name} is live.`);
     location.hash = `#/vault/${action.preview.vault}`;
@@ -430,8 +436,6 @@ async function viewVault(address, tab = "overview") {
   const sym = v.asset.symbol;
   const isRecipient = same(v.feeRecipient, S.account);
   const isOwner = mine(v);
-  const feePct = v.performanceFeeBps / 100;
-  const exitPct = v.withdrawalFeeBps / 100;
   const tabs = TABS.filter(([id]) => isOwner || id === "overview" || id === "activity");
   if (!tabs.some(([id]) => id === tab)) tab = "overview";
 
@@ -446,7 +450,7 @@ async function viewVault(address, tab = "overview") {
       </div>
       <dl class="hero-stats">
         <div><dt>Total lent</dt><dd>${usd(v.deployed.usd)}<small>${num(v.deployed.amount)} ${esc(sym)}</small></dd></div>
-        <div><dt>Net APR for users</dt><dd>${pct(v.netRate)}<small>after ${isOwner ? "your" : "the"} ${pct(feePct)} fee</small></dd></div>
+        <div><dt>Net APR for users</dt><dd>${pct(v.netRate)}<small>after fees</small></dd></div>
         <div><dt>Fees earned</dt><dd>${usdS(v.fees.usd)}<small>${num(v.fees.amount, v.fees.usd < 0.005 ? 6 : 2)} ${esc(sym)}</small></dd></div>
       </dl>
     </section>
@@ -455,7 +459,7 @@ async function viewVault(address, tab = "overview") {
       <div><dt>Depositors</dt><dd>${v.users}</dd></div>
       <div><dt>Yield paid to users</dt><dd>${usdS(v.userYield.usd)}</dd></div>
       <div><dt>${isRecipient ? "Ready to collect" : "Uncollected fees"}</dt><dd>${usdS(v.feesUnclaimed.usd)}${isRecipient ? `<button class="btn blue small" data-act="collect" ${Number(v.feesUnclaimed.amount) > 0 ? "" : "disabled"}>Collect</button>` : `<small>to ${short(v.feeRecipient)}</small>`}</dd></div>
-      <div><dt>${isOwner ? "Your fee" : "Fee"}</dt><dd>${pct(feePct)}<small>of the yield${exitPct ? `, ${pct(exitPct)} on withdrawals` : ""}</small></dd></div>
+      <div class="feecell"><dt>${isOwner ? "Your fees" : "Fees"}</dt><dd>${FEES.map((f) => `<span><b>${pct(feesOf(v)[f.key])}</b><small>${f.label}</small></span>`).join("")}</dd></div>
     </dl>
     <div class="status" id="collect-status" style="text-align:center"></div>
 
@@ -635,7 +639,7 @@ function activityRows(v, chain, rows) {
   return rows
     .map((e) => {
       const [cls, icon, label] = WHAT[e.type];
-      const detail = e.type === "feesSet" || e.type === "created" ? `Fee ${pct(e.performanceFeeBps / 100)} of yield${e.withdrawalFeeBps ? `, ${pct(e.withdrawalFeeBps / 100)} on withdrawals` : ""}` : "";
+      const detail = e.type === "feesSet" || e.type === "created" ? `Performance ${pct(e.performanceFeeBps / 100)}, management ${pct((e.managementFeeBps ?? 0) / 100)}, withdrawal ${pct((e.withdrawalFeeBps ?? 0) / 100)}` : "";
       const sign = e.type === "deposit" ? "+" : e.type === "withdraw" ? "−" : "";
       const link = chain.explorer ? `<a class="iconbtn" href="${chain.explorer}/tx/${e.tx}" target="_blank" rel="noopener" title="View transaction">${ICON.out}</a>` : "";
       return `<tr>
@@ -668,19 +672,16 @@ function tabActivity(v, chain) {
 
 function tabSettings(v, chain) {
   const isOwner = same(v.owner, S.account);
-  const feePct = v.performanceFeeBps / 100;
-  const exitPct = v.withdrawalFeeBps / 100;
   const copyBtn = (a) => `<button class="iconbtn" data-copy="${a}" title="Copy">${ICON.copy}</button>`;
   document.getElementById("tab").innerHTML = `<div class="grid-eq">
     <section class="panel"><div class="body">
       <h3>${isOwner ? "Your fee" : "Fees"}</h3>
       ${
         isOwner
-          ? `${feeControl("edit-fee", feePct)}
-             ${exitControl("edit-exit", exitPct)}
-             <p class="muted" style="margin-top:20px">Yield earned up to now is settled at the current fee before the new one applies. The withdrawal fee can be at most 1% and your fee wallet never pays it.</p>
+          ? `${feesControl("edit-fees", feesOf(v))}
+             <p class="muted" style="margin-top:20px">Yield earned up to now is settled at the current fees before new ones apply. Your fee wallet never pays the withdrawal fee.</p>
              <button class="btn blue" data-act="save-fee" disabled style="margin-top:16px">Save fees</button><div class="status" id="fee-status"></div>`
-          : `<p class="muted" style="margin-top:8px">${pct(feePct)} of the yield${exitPct ? ` and ${pct(exitPct)} on withdrawals` : ""}. Only the owner can change it.</p>`
+          : `<dl class="kv" style="margin-top:14px">${FEES.map((f) => `<div><dt>${f.label}</dt><dd>${pct(feesOf(v)[f.key])} <span class="dim">${f.unit}</span></dd></div>`).join("")}</dl><p class="dim" style="margin-top:12px">Only the owner can change them.</p>`
       }
     </div></section>
     <div class="stack">
@@ -702,9 +703,11 @@ function tabSettings(v, chain) {
       </div></section>
     </div>
   </div>`;
-  const changed = () => (app.querySelector('[data-act="save-fee"]').disabled = Number(document.getElementById("edit-fee").value) === feePct && Number(document.getElementById("edit-exit").value) === exitPct);
-  bindFee("edit-fee", changed);
-  bindExit("edit-exit", changed);
+  S.edit = feesOf(v);
+  bindFees("edit-fees", S.edit, (vals) => {
+    const now = feesOf(v);
+    app.querySelector('[data-act="save-fee"]').disabled = FEES.every((f) => Math.round(vals[f.key] * 100) === Math.round(now[f.key] * 100));
+  });
 }
 
 function snippet(v) {
@@ -780,10 +783,9 @@ const vaultActions = {
   async "save-fee"(button) {
     const v = S.current;
     await busy(button, document.getElementById("fee-status"), async (say) => {
-      const fee = Number(document.getElementById("edit-fee").value);
-      const exit = Number(document.getElementById("edit-exit").value);
-      await run(await api(`/vaults/${v.vault}/fees`, { chainId: v.chainId, owner: S.account, performanceFeeBps: Math.round(fee * 100), withdrawalFeeBps: Math.round(exit * 100) }), say, allowFor(v));
-      toast(`Fee set to ${pct(fee)}${exit ? `, ${pct(exit)} on withdrawals` : ""}.`);
+      const e = S.edit;
+      await run(await api(`/vaults/${v.vault}/fees`, { chainId: v.chainId, owner: S.account, performanceFeeBps: Math.round(e.fee * 100), managementFeeBps: Math.round(e.mgmt * 100), withdrawalFeeBps: Math.round(e.exit * 100) }), say, allowFor(v));
+      toast("Fees updated.");
       await refreshVault();
     });
   },
@@ -832,18 +834,18 @@ function viewVaults() {
   const own = S.vaults.filter(mine).sort(byLent);
   const others = S.vaults.filter((v) => !mine(v)).sort(byLent);
   const sum = (list, f) => list.reduce((a, v) => a + f(v), 0);
-  const fee = (v) => `${pct(v.performanceFeeBps / 100)}${v.withdrawalFeeBps ? ` <span class="dim">+ ${pct(v.withdrawalFeeBps / 100)} exit</span>` : ""}`;
+  const fees = (v) => FEES.map((f) => `<td class="r hide-s">${pct(feesOf(v)[f.key])}</td>`).join("");
   const name = (v) => {
     const chain = S.config.chains.find((c) => c.chainId === v.chainId);
     return `<td><span class="what">${tokenIcon(v.asset.symbol).replace("<img", '<img class="tok"')}<span>${esc(v.name)}<small>${esc(v.asset.symbol)} on ${esc(chain.name)}</small></span></span></td>`;
   };
   const table = (list, isMine) => `<section class="panel table"><table>
-      <thead><tr><th>Vault</th>${isMine ? "" : `<th class="hide-s">Owner</th>`}<th class="r">Lent</th><th class="r hide-s">Depositors</th><th class="r">Net APR</th><th class="r hide-s">Fee</th>${isMine ? `<th class="r">Fees earned</th>` : ""}</tr></thead>
+      <thead><tr><th>Vault</th>${isMine ? "" : `<th class="hide-s">Owner</th>`}<th class="r">Lent</th><th class="r hide-s">Depositors</th><th class="r">Net APR</th>${FEES.map((f) => `<th class="r hide-s">${f.label}</th>`).join("")}${isMine ? `<th class="r">Fees earned</th>` : ""}</tr></thead>
       <tbody>${list
         .map(
           (v) => `<tr data-go="#/vault/${v.vault}" tabindex="0">
             ${name(v)}${isMine ? "" : `<td class="hide-s muted">${short(v.owner)}</td>`}
-            <td class="r">${usd(v.deployed.usd)}</td><td class="r hide-s">${v.users}</td><td class="r">${pct(v.netRate)}</td><td class="r hide-s">${fee(v)}</td>${isMine ? `<td class="r">${usdS(v.fees.usd)}</td>` : ""}
+            <td class="r">${usd(v.deployed.usd)}</td><td class="r hide-s">${v.users}</td><td class="r">${pct(v.netRate)}</td>${fees(v)}${isMine ? `<td class="r">${usdS(v.fees.usd)}</td>` : ""}
           </tr>`,
         )
         .join("")}</tbody>
