@@ -506,8 +506,8 @@ function tabOverview(v, chain) {
       </div></section>
       <section class="panel"><div class="body">
         <h3>${mine(v) ? "Test the vault" : "Lend through this vault"}</h3>
-        <p class="muted" style="margin:4px 0 16px">${S.account ? (mine(v) ? "Lend from this wallet to see it work end to end." : "Lend from the connected wallet.") : "Connect a wallet to lend."}</p>
-        <dl class="kv" id="me"></dl>
+        ${S.account ? "" : `<p class="muted" style="margin-top:4px">Connect a wallet to lend.</p>`}
+        <dl class="kv" id="me" style="margin-top:16px"></dl>
         <div class="seg" role="tablist" style="margin-top:18px">${["lend", "withdraw"].map((m) => `<button role="tab" data-mode="${m}" aria-selected="${S.mode === m}">${m === "lend" ? "Lend" : "Withdraw"}</button>`).join("")}</div>
         <div class="amount"><input class="txt" id="amount" inputmode="decimal" placeholder="Amount in ${esc(sym)}" aria-label="Amount"><button type="button" class="max" id="max">Max</button></div>
         <button class="btn blue" id="go" data-act="${S.mode}" style="width:100%;margin-top:10px">${S.mode === "lend" ? "Lend" : "Withdraw"}</button>
