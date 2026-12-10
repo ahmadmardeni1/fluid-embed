@@ -577,14 +577,20 @@ function drawChart(v, events) {
   const x = (t) => pad.l + ((t - t0) / (now - t0)) * (W - pad.l - pad.r);
   const y = (val) => pad.t + (1 - val / max) * (H - pad.t - pad.b);
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.y).toFixed(1)}`).join("");
-  const ticks = [0.5, 1].map((f) => (max / 1.15) * f);
+  // round gridlines (1, 2 or 5 times a power of ten), labelled with as many decimals as the step needs
+  const rough = max / 1.15 / 2;
+  const pow = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * pow).find((x) => x >= rough);
+  const ticks = [step, step * 2].filter((t) => t <= max);
+  const dp = step >= 1 ? 0 : Math.ceil(-Math.log10(step));
+  const tickLabel = (t) => (t >= 1000 ? compact(t) : num(t, dp));
   const day = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const span = now - t0;
   const label = (t) => (span < 2 * 86400 ? new Date(t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : day(t));
 
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Amount lent over time, now ${num(v.deployed.amount)} ${esc(v.asset.symbol)}">
       <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a7bff" stop-opacity="0.28"/><stop offset="1" stop-color="#4a7bff" stop-opacity="0"/></linearGradient></defs>
-      <g class="grid">${ticks.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 10}" y="${y(t) + 4}" text-anchor="end">${compact(t)}</text>`).join("")}<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(0)}" y2="${y(0)}"/><text x="${pad.l - 10}" y="${y(0) + 4}" text-anchor="end">0</text></g>
+      <g class="grid">${ticks.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 10}" y="${y(t) + 4}" text-anchor="end">${tickLabel(t)}</text>`).join("")}<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(0)}" y2="${y(0)}"/><text x="${pad.l - 10}" y="${y(0) + 4}" text-anchor="end">0</text></g>
       <path d="${line}L${x(now)},${y(0)}L${x(t0)},${y(0)}Z" fill="url(#fill)"/>
       <path d="${line}" fill="none" stroke="#4a7bff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${x(now)}" cy="${y(pts.at(-1).y)}" r="4" fill="#4a7bff" stroke="#070b18" stroke-width="2"/>
