@@ -13,16 +13,11 @@ const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** Cut, never round up: a balance must not read as more than it is. */
 const floorTo = (v, dp) => Math.floor(Number(v) * 10 ** dp + 1e-9) / 10 ** dp;
-/**
- * Amounts. With `dp` it is a plain fixed format. Without it the amount is shown as it is, up to six decimals,
- * with digits cut rather than rounded: 9,528.349999 / 8,000.00 / 0.998451.
- */
-function num(v, dp) {
-  v = Number(v);
-  if (dp !== undefined) return v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  return floorTo(v, 6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+/** Amounts: two decimals unless `dp` says otherwise, with digits cut rather than rounded (0.998 reads 0.99, not 1.00). */
+function num(v, dp = 2) {
+  return floorTo(v, dp).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
 }
-const usd = (v, dp = 2) => `$${num(floorTo(v, dp), dp)}`;
+const usd = (v, dp = 2) => `$${num(v, dp)}`;
 const usdS = (v) => (v > 0 && v < 0.005 ? "<$0.01" : usd(v));
 const big = (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : usd(v));
 const compact = (v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : num(v, 0));
@@ -520,9 +515,9 @@ function tabOverview(v, chain) {
         ${exitFees > 0 ? `<dl class="kv" style="margin-top:14px"><div><dt>Withdrawal fees earned</dt><dd>${usdS(v.withdrawalFees.usd)}</dd></div></dl>` : ""}
       </div></section>
       <section class="panel"><div class="body">
-        <h3>${mine(v) ? "Test the vault" : "Lend through this vault"}</h3>
+        ${mine(v) ? "<h3>Test the vault</h3>" : ""}
         ${S.account ? "" : `<p class="muted" style="margin-top:4px">Connect a wallet to lend.</p>`}
-        <dl class="kv" id="me" style="margin-top:16px"></dl>
+        <dl class="kv" id="me" style="margin-top:${mine(v) ? 16 : 0}px"></dl>
         <div class="seg" role="tablist" style="margin-top:18px">${["lend", "withdraw"].map((m) => `<button role="tab" data-mode="${m}" aria-selected="${S.mode === m}">${m === "lend" ? "Lend" : "Withdraw"}</button>`).join("")}</div>
         <div class="amount"><input class="txt" id="amount" inputmode="decimal" placeholder="Amount in ${esc(sym)}" aria-label="Amount"><button type="button" class="max" id="max">Max</button></div>
         <button class="btn blue" id="go" data-act="${S.mode}" style="width:100%;margin-top:10px">${S.mode === "lend" ? "Lend" : "Withdraw"}</button>
@@ -690,7 +685,7 @@ function tabSettings(v, chain) {
       ${
         isOwner
           ? `${feesControl("edit-fees", feesOf(v))}
-             <p class="muted" style="margin-top:20px">Yield earned up to now is settled at the current fees before new ones apply. Your fee wallet never pays the withdrawal fee.</p>
+             <p class="muted" style="margin-top:20px">Yield earned up to now is settled at the current fees before new ones apply.</p>
              <button class="btn blue" data-act="save-fee" disabled style="margin-top:16px">Save fees</button><div class="status" id="fee-status"></div>`
           : `<dl class="kv" style="margin-top:14px">${FEES.map((f) => `<div><dt>${f.label}</dt><dd>${pct(feesOf(v)[f.key])} <span class="dim">${f.unit}</span></dd></div>`).join("")}</dl><p class="dim" style="margin-top:12px">Only the owner can change them.</p>`
       }
