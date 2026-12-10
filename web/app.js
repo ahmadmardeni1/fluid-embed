@@ -434,13 +434,9 @@ async function viewVault(address, tab = "overview") {
   const exitPct = v.withdrawalFeeBps / 100;
   const tabs = TABS.filter(([id]) => isOwner || id === "overview" || id === "activity");
   if (!tabs.some(([id]) => id === tab)) tab = "overview";
-  const own = S.vaults.filter(mine);
 
   app.innerHTML = `${notice()}
     <section class="hero">
-      <div class="corner">
-        ${isOwner && own.length > 1 ? `<select id="pick" aria-label="Switch vault">${own.map((x) => `<option value="${x.vault}" ${same(x.vault, v.vault) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : ""}
-      </div>
       <h1>${esc(v.name)}</h1>
       <div class="chips">
         <span class="chip">${chainIcon(chain)}${esc(chain.name)}</span>
@@ -466,7 +462,6 @@ async function viewVault(address, tab = "overview") {
     <nav class="tabs" aria-label="Vault sections"><div>${tabs.map(([id, label]) => `<a href="#/vault/${v.vault}/${id}" aria-selected="${id === tab}">${label}</a>`).join("")}</div></nav>
     <div id="tab"></div>`;
 
-  document.getElementById("pick")?.addEventListener("change", (e) => (location.hash = `#/vault/${e.target.value}`));
   ({ overview: tabOverview, activity: tabActivity, settings: tabSettings, integrate: tabIntegrate })[tab]?.(v, chain);
 }
 
@@ -833,35 +828,50 @@ const vaultActions = {
 
 function viewVaults() {
   renderChrome("vaults");
-  const list = [...S.vaults].sort((a, b) => Number(mine(b)) - Number(mine(a)) || b.deployed.usd - a.deployed.usd);
-  const sum = (f) => list.reduce((a, v) => a + f(v), 0);
+  const byLent = (a, b) => b.deployed.usd - a.deployed.usd;
+  const own = S.vaults.filter(mine).sort(byLent);
+  const others = S.vaults.filter((v) => !mine(v)).sort(byLent);
+  const sum = (list, f) => list.reduce((a, v) => a + f(v), 0);
+  const fee = (v) => `${pct(v.performanceFeeBps / 100)}${v.withdrawalFeeBps ? ` <span class="dim">+ ${pct(v.withdrawalFeeBps / 100)} exit</span>` : ""}`;
+  const name = (v) => {
+    const chain = S.config.chains.find((c) => c.chainId === v.chainId);
+    return `<td><span class="what">${tokenIcon(v.asset.symbol).replace("<img", '<img class="tok"')}<span>${esc(v.name)}<small>${esc(v.asset.symbol)} on ${esc(chain.name)}</small></span></span></td>`;
+  };
+  const table = (list, isMine) => `<section class="panel table"><table>
+      <thead><tr><th>Vault</th>${isMine ? "" : `<th class="hide-s">Owner</th>`}<th class="r">Lent</th><th class="r hide-s">Depositors</th><th class="r">Net APR</th><th class="r hide-s">Fee</th>${isMine ? `<th class="r">Fees earned</th>` : ""}</tr></thead>
+      <tbody>${list
+        .map(
+          (v) => `<tr data-go="#/vault/${v.vault}" tabindex="0">
+            ${name(v)}${isMine ? "" : `<td class="hide-s muted">${short(v.owner)}</td>`}
+            <td class="r">${usd(v.deployed.usd)}</td><td class="r hide-s">${v.users}</td><td class="r">${pct(v.netRate)}</td><td class="r hide-s">${fee(v)}</td>${isMine ? `<td class="r">${usdS(v.fees.usd)}</td>` : ""}
+          </tr>`,
+        )
+        .join("")}</tbody>
+    </table></section>`;
+  const blank = (title, text, action = "") => `<section class="panel"><div class="blank"><b>${title}</b>${text}${action ? `<div style="margin-top:18px">${action}</div>` : ""}</div></section>`;
+
   app.innerHTML = `${notice()}
     <section class="hero">
       <h1>Vaults</h1>
       <p class="sub">Every vault launched on Fluid Embed.</p>
       <dl class="hero-stats">
-        <div><dt>Total lent</dt><dd>${usd(sum((v) => v.deployed.usd))}</dd></div>
-        <div><dt>Vaults</dt><dd>${list.length}</dd></div>
-        <div><dt>Yield paid to users</dt><dd>${usd(sum((v) => v.userYield.usd))}</dd></div>
+        <div><dt>Total lent</dt><dd>${usd(sum(S.vaults, (v) => v.deployed.usd))}</dd></div>
+        <div><dt>Vaults</dt><dd>${S.vaults.length}</dd></div>
+        <div><dt>Yield paid to users</dt><dd>${usdS(sum(S.vaults, (v) => v.userYield.usd))}</dd></div>
       </dl>
     </section>
+
+    <div class="section-title"><h2>My vaults</h2>${own.length ? `<a class="btn small" href="#/new">New vault</a>` : ""}</div>
     ${
-      list.length
-        ? `<section class="panel table" style="margin-top:16px"><table>
-      <thead><tr><th>Vault</th><th class="hide-s">Owner</th><th class="r">Lent</th><th class="r hide-s">Depositors</th><th class="r">Net APR</th><th class="r hide-s">Fee</th></tr></thead>
-      <tbody>${list
-        .map((v) => {
-          const chain = S.config.chains.find((c) => c.chainId === v.chainId);
-          return `<tr data-go="#/vault/${v.vault}" tabindex="0">
-            <td><span class="what">${tokenIcon(v.asset.symbol).replace("<img", '<img class="tok"')}<span>${esc(v.name)}<small>${esc(v.asset.symbol)} on ${esc(chain.name)}</small></span></span></td>
-            <td class="hide-s muted">${mine(v) ? `<span class="tag you">You</span>` : short(v.owner)}</td>
-            <td class="r">${usd(v.deployed.usd)}</td><td class="r hide-s">${v.users}</td><td class="r">${pct(v.netRate)}</td><td class="r hide-s">${pct(v.performanceFeeBps / 100)}${v.withdrawalFeeBps ? ` <span class="dim">+ ${pct(v.withdrawalFeeBps / 100)} exit</span>` : ""}</td>
-          </tr>`;
-        })
-        .join("")}</tbody>
-    </table></section>`
-        : `<section class="panel" style="margin-top:16px"><div class="blank"><b>No vaults yet</b>The first one takes a single transaction.<div style="margin-top:18px"><a class="btn blue" href="#/new">Create a vault</a></div></div></section>`
-    }`;
+      !S.account
+        ? blank("Connect your wallet", "Your vaults show up here.", `<button class="btn blue" data-act="connect">Connect wallet</button>`)
+        : own.length
+          ? table(own, true)
+          : blank("You have no vaults yet", "Creating one takes a single transaction.", `<a class="btn blue" href="#/new">Create a vault</a>`)
+    }
+
+    <div class="section-title"><h2>Other vaults</h2></div>
+    ${others.length ? table(others, false) : blank("No other vaults yet", "Vaults created by other wallets are listed here.")}`;
 }
 
 /* ------------------------------ setup ------------------------------ */

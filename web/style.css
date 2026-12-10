@@ -320,3 +320,5 @@ code { font: 400 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--te
 .btn.working svg { display: none; }
 #collect-status.busy { justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .status.busy::before, .btn.working::before { animation-duration: 1.6s; } }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 4px 12px; min-height: 32px; }
+.section-title h2 { font-size: 20px; }
