@@ -190,10 +190,12 @@ async function run(action, say, allow) {
 /** Wrap a button action: disable while busy, show progress next to it, surface errors. */
 async function busy(button, statusEl, fn) {
   button.disabled = true;
+  button.classList.add("working");
+  // while something is in flight the message gets a spinner; an error or the end removes it
   const say = (m, err) => {
     if (statusEl) {
       statusEl.textContent = m;
-      statusEl.className = `status${err ? " err" : ""}`;
+      statusEl.className = `status${err ? " err" : m ? " busy" : ""}`;
     }
   };
   try {
@@ -202,7 +204,10 @@ async function busy(button, statusEl, fn) {
   } catch (e) {
     say(explain(e), true);
   } finally {
-    if (document.body.contains(button)) button.disabled = false;
+    if (document.body.contains(button)) {
+      button.disabled = false;
+      button.classList.remove("working");
+    }
   }
 }
 
