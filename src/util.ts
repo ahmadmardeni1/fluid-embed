@@ -27,7 +27,8 @@ export function token(t: { address: string; symbol: string; decimals: number; pr
 
 export function amt(raw: bigint, t: Token): Amount {
   const amount = formatUnits(raw, t.decimals);
-  return { amount, raw: raw.toString(), usd: round(Number(amount) * t.priceUsd, 2) };
+  // six decimals, so small positions are not rounded up to the next cent by the time they are shown
+  return { amount, raw: raw.toString(), usd: round(Number(amount) * t.priceUsd, 6) };
 }
 
 export function parseAmount(value: string, t: Token, field = "amount"): bigint {

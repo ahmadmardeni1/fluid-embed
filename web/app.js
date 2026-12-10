@@ -11,8 +11,18 @@ const S = { config: null, account: null, provider: null, vaults: [], draft: { fe
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-const num = (v, dp = 2) => Number(v).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
-const usd = (v, dp = 2) => `$${num(v, dp)}`;
+/** Cut, never round up: a balance must not read as more than it is. */
+const floorTo = (v, dp) => Math.floor(Number(v) * 10 ** dp + 1e-9) / 10 ** dp;
+/**
+ * Amounts. With `dp` it is a plain fixed format. Without it the amount is shown as it is, up to six decimals,
+ * with digits cut rather than rounded: 9,528.349999 / 8,000.00 / 0.998451.
+ */
+function num(v, dp) {
+  v = Number(v);
+  if (dp !== undefined) return v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  return floorTo(v, 6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+}
+const usd = (v, dp = 2) => `$${num(floorTo(v, dp), dp)}`;
 const usdS = (v) => (v > 0 && v < 0.005 ? "<$0.01" : usd(v));
 const big = (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : usd(v));
 const compact = (v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : num(v, 0));
@@ -452,7 +462,7 @@ async function viewVault(address, tab = "overview") {
       <dl class="hero-stats">
         <div><dt>Total lent</dt><dd>${usd(v.deployed.usd)}<small>${num(v.deployed.amount)} ${esc(sym)}</small></dd></div>
         <div><dt>Net APR for users</dt><dd>${pct(v.netRate)}<small>after fees</small></dd></div>
-        <div><dt>Fees earned</dt><dd>${usdS(v.fees.usd)}<small>${num(v.fees.amount, v.fees.usd < 0.005 ? 6 : 2)} ${esc(sym)}</small></dd></div>
+        <div><dt>Fees earned</dt><dd>${usdS(v.fees.usd)}<small>${num(v.fees.amount)} ${esc(sym)}</small></dd></div>
       </dl>
     </section>
 
@@ -757,7 +767,7 @@ async function loadMe(v) {
     const sym = esc(v.asset.symbol);
     el.innerHTML = `<div><dt>Wallet balance</dt><dd>${num(me.wallet.amount)} ${sym}</dd></div>
       <div><dt>Your position</dt><dd>${num(me.lent.amount)} ${sym}</dd></div>
-      <div><dt>Earned</dt><dd class="pos">${num(me.earned.amount, Number(me.earned.amount) < 0.01 ? 6 : 4)} ${sym}</dd></div>`;
+      <div><dt>Earned</dt><dd class="pos">${num(me.earned.amount)} ${sym}</dd></div>`;
   } catch {
     el.innerHTML = "";
   }
